@@ -1,7 +1,6 @@
+# TrackVision
 
-# RacingAI
-
-AI-powered racing photography recognition and image retrieval system.
+AI-Powered Visual Search and Image Retrieval
 
 ## Project Overview
 
