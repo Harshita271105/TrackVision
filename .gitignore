@@ -1,0 +1,21 @@
+
+# Python environment
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables and credentials
+.env
+*.pem
+
+# Datasets
+data/
+
+# Model weights
+models/
+
+# Generated outputs
+outputs/
+
+# IDE
+.vscode/
