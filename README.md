@@ -4,7 +4,7 @@ AI-Powered Visual Search and Image Retrieval
 
 ## Project Overview
 
-RacingAI aims to automate the searching and segregation of motorcycle racing photographs using object detection, image embeddings and visual similarity search.
+TrackVision aims to automate the searching and segregation
 
 ## Initial Technology Stack
 
