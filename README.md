@@ -30,8 +30,7 @@ TrackVision aims to automate the searching and segregation
 ## Development Status
 
 - [x] Environment setup
-- [x] Initial dependencies
-- [ ] Image loading module
+- [x] Image loading module
 - [ ] Object detection
 - [ ] Image embedding extraction
 - [ ] Vector similarity search
