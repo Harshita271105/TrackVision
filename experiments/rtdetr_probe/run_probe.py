@@ -1,11 +1,12 @@
 """
-run_probe.py - Stage 3A of the RT-DETR probe: ONE real inference on ONE image (CPU).
+run_probe.py - Stage 3 of the RT-DETR probe: ONE real inference on ONE image (CPU).
 
 Loads the cached RT-DETR checkpoint, runs it on a single image (loaded with the
-project's EXIF-aware load_oriented_image), times each stage separately, and prints
-every detection. It does not draw or save anything yet, and it runs the model only
-once, so the timings are a single COLD run (they include one-off first-call
-effects) and are not steady-state speed.
+project's EXIF-aware load_oriented_image), times each stage separately, prints
+every detection, and saves a visualization to the output/ folder. The model runs
+only once, so the timings are a single COLD run (they include one-off first-call
+effects) and are not steady-state speed. Drawing and saving happen after the
+timed section and are not measured.
 
 Run from the repository root, for example:
     python experiments/rtdetr_probe/run_probe.py data/raw/race_01.jpeg
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import sys
 import time
 from pathlib import Path
@@ -27,6 +29,8 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from image_loader import load_oriented_image  # noqa: E402
 from probe_convert import detections_from_postprocess  # noqa: E402
+from probe_draw import draw_detections  # noqa: E402
+from probe_output import auto_display_scale, build_output_path, save_image  # noqa: E402
 from probe_utils import (  # noqa: E402
     count_by_label,
     filter_detections,
@@ -52,6 +56,21 @@ def _ms(seconds: float) -> str:
     return f"{seconds * 1000:10.1f} ms"
 
 
+def _positive_float(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError("must be a positive, finite number")
+    return value
+
+
+def _display_path(path: Path) -> str:
+    """Show a path relative to the repository root when possible."""
+    try:
+        return str(path.resolve().relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Run RT-DETR once on one image (CPU) and print the detections."
@@ -74,6 +93,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-download",
         action="store_true",
         help="Allow network access. Default: use only the local Hugging Face cache.",
+    )
+    parser.add_argument(
+        "--no-vis", action="store_true", help="Do not save a visualization image"
+    )
+    parser.add_argument(
+        "--draw-all",
+        action="store_true",
+        help="Draw every detection above the threshold (default: focus classes only)",
+    )
+    parser.add_argument(
+        "--scale",
+        type=_positive_float,
+        default=None,
+        help="Display enlargement for the saved image (default: automatic, long side "
+        "about 800 px, never shrinks)",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=REPO_ROOT / "output",
+        help="Folder for saved images (default: the output/ folder in the repository root)",
     )
     return parser
 
@@ -197,6 +237,27 @@ def main(argv: List[str] | None = None) -> int:
         f"focus classes ({', '.join(args.classes)}): "
         + (", ".join(f"{k} x{v}" for k, v in focus_counts.items()) or "none")
     )
+    # ---- visualization (after the timed section; not measured) ---------------
+    if not args.no_vis:
+        to_draw = detections if args.draw_all else filter_detections(detections, args.classes)
+        scale = args.scale if args.scale is not None else auto_display_scale(width, height)
+        out_path = build_output_path(args.output_dir, image_path, args.threshold)
+        try:
+            annotated = draw_detections(rgb, to_draw, scale=scale)
+            save_image(annotated, out_path)
+        except Exception as exc:
+            logger.error(
+                "Could not save visualization to %s: %s: %s", out_path, type(exc).__name__, exc
+            )
+            return 2
+        which = "all classes" if args.draw_all else "focus classes: " + ", ".join(args.classes)
+        print("\n== Visualization ==")
+        print(f"drew {len(to_draw)} box(es) ({which})")
+        print(
+            f"display scale x{scale:.2f} -> {annotated.size[0]} x {annotated.size[1]} px "
+            "(display only; the coordinates above are in original image pixels)"
+        )
+        print(f"saved: {_display_path(out_path)}")
     return 0
 
 
