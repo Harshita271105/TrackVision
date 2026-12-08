@@ -5,6 +5,8 @@ from .image_ids import (
     image_id_from_relative_path,
     normalize_relative_path,
 )
+from .adapter import RTDetrDetector 
+from .conversion import detections_from_postprocess
 from .schemas import Box, Detection, ImageDetectionRecord
 from .cropper import CropConfig, CropResult, clamp_box, crop_detections
 from .manifest import (
@@ -39,4 +41,6 @@ __all__ = [
     "image_id_from_relative_path",
     "normalize_relative_path",
     "read_manifest",
+    "detections_from_postprocess",
+    "RTDetrDetector",
 ]
