@@ -5,6 +5,7 @@ from .image_ids import (
     image_id_from_relative_path,
     normalize_relative_path,
 )
+from .visualization import draw_detections, save_annotated_image
 from .adapter import RTDetrDetector 
 from .conversion import detections_from_postprocess
 from .schemas import Box, Detection, ImageDetectionRecord
@@ -43,4 +44,6 @@ __all__ = [
     "read_manifest",
     "detections_from_postprocess",
     "RTDetrDetector",
+    "draw_detections",
+    "save_annotated_image",
 ]
