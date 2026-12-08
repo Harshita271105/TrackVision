@@ -5,6 +5,7 @@ from .image_ids import (
     image_id_from_relative_path,
     normalize_relative_path,
 )
+from .batch_runner import BatchRunSummary, run_batch
 from .visualization import draw_detections, save_annotated_image
 from .adapter import RTDetrDetector 
 from .conversion import detections_from_postprocess
@@ -46,4 +47,6 @@ __all__ = [
     "RTDetrDetector",
     "draw_detections",
     "save_annotated_image",
+    "BatchRunSummary",
+    "run_batch",
 ]
