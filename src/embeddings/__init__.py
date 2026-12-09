@@ -1,4 +1,4 @@
-"""Image embedding extraction components."""
+"""Image embedding extraction and storage components."""
 
 from .preprocessing import (
     DEFAULT_IMAGE_SIZE,
@@ -10,6 +10,18 @@ from .adapter import (
     DEFAULT_MODEL_ID,
     DinoV2Embedder,
 )
+from .storage import (
+    DuplicateCropError,
+    EmbeddingRecord,
+    EmbeddingStore,
+    EmbeddingStoreError,
+    InvalidEmbeddingError,
+)
+from .batch_runner import (
+    EmbeddingBatchError,
+    EmbeddingBatchSummary,
+    run_embedding_batch,
+)
 
 __all__ = [
     "DEFAULT_IMAGE_SIZE",
@@ -18,4 +30,12 @@ __all__ = [
     "DEFAULT_EMBEDDING_DIMENSION",
     "DEFAULT_MODEL_ID",
     "DinoV2Embedder",
+    "DuplicateCropError",
+    "EmbeddingRecord",
+    "EmbeddingStore",
+    "EmbeddingStoreError",
+    "InvalidEmbeddingError",
+    "EmbeddingBatchError",
+    "EmbeddingBatchSummary",
+    "run_embedding_batch",
 ]
