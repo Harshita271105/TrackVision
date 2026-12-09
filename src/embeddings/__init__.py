@@ -1,4 +1,4 @@
-"""Image embedding extraction, storage and similarity search."""
+"""Image embedding extraction, storage, vector search and retrieval."""
 
 from .preprocessing import (
     DEFAULT_IMAGE_SIZE,
@@ -26,6 +26,10 @@ from .vector_index import (
     FaissEmbeddingIndex,
     SimilarityResult,
 )
+from .retrieval import (
+    ImageRetrievalResponse,
+    ImageRetriever,
+)
 
 __all__ = [
     "DEFAULT_IMAGE_SIZE",
@@ -44,4 +48,6 @@ __all__ = [
     "run_embedding_batch",
     "FaissEmbeddingIndex",
     "SimilarityResult",
+    "ImageRetrievalResponse",
+    "ImageRetriever",
 ]
