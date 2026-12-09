@@ -14,8 +14,9 @@ from .storage import DuplicateCropError, EmbeddingStore
 
 
 _SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+_TARGET_LABELS = {"person", "motorbike"}
 _CROP_NAME_PATTERN = re.compile(
-    r"^(?P<image_id>.+)_det-(?P<detection_index>\d+)_(?P<label>person|motorbike)$"
+    r"^(?P<image_id>.+)_det-(?P<detection_index>\d+)_(?P<label>[A-Za-z][A-Za-z0-9_-]*)$"
 )
 
 
@@ -30,6 +31,7 @@ class EmbeddingBatchSummary:
     discovered: int
     embedded: int
     skipped_existing: int
+    skipped_non_target_label: int
     failed: int
     unsupported_files: int
     errors: tuple[EmbeddingBatchError, ...]
@@ -39,17 +41,18 @@ class EmbeddingBatchSummary:
             "discovered": self.discovered,
             "embedded": self.embedded,
             "skipped_existing": self.skipped_existing,
+            "skipped_non_target_label": self.skipped_non_target_label,
             "failed": self.failed,
             "unsupported_files": self.unsupported_files,
         }
 
 
 def _parse_crop_filename(path: Path) -> tuple[str, str, str]:
-    """Return crop_id, source image_id and label from a production crop name."""
+    """Return crop_id, source image_id and label from a detection crop name."""
     match = _CROP_NAME_PATTERN.fullmatch(path.stem)
     if match is None:
         raise ValueError(
-            "crop filename must end with _det-NNNN_person or _det-NNNN_motorbike"
+            "crop filename must end with _det-NNNN_<label>"
         )
     return path.stem, match.group("image_id"), match.group("label")
 
@@ -61,7 +64,10 @@ def run_embedding_batch(
     embedder: Any,
     recursive: bool = True,
 ) -> EmbeddingBatchSummary:
-    """Embed supported crop images sequentially, skipping committed crop IDs.
+    """Embed target crop images sequentially, skipping committed crop IDs.
+
+    Only ``person`` and ``motorbike`` crops are embedded. Other well-formed
+    detection labels are counted as skipped_non_target_label, not failures.
 
     ``embedder`` must expose ``model_id`` and ``embed(PIL.Image)``. The caller
     controls model loading; this function never downloads model weights.
@@ -91,12 +97,18 @@ def run_embedding_batch(
     existing_ids = {record.crop_id for record in store.records()}
     embedded = 0
     skipped = 0
+    skipped_non_target = 0
     failed = 0
     errors: list[EmbeddingBatchError] = []
 
     for path in supported:
         try:
             crop_id, image_id, label = _parse_crop_filename(path)
+
+            if label not in _TARGET_LABELS:
+                skipped_non_target += 1
+                continue
+
             if crop_id in existing_ids:
                 skipped += 1
                 continue
@@ -135,6 +147,7 @@ def run_embedding_batch(
         discovered=len(supported),
         embedded=embedded,
         skipped_existing=skipped,
+        skipped_non_target_label=skipped_non_target,
         failed=failed,
         unsupported_files=unsupported_count,
         errors=tuple(errors),

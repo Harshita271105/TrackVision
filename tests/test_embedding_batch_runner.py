@@ -50,6 +50,30 @@ class EmbeddingBatchRunnerTests(unittest.TestCase):
             ["motorbike", "person"],
         )
 
+    def test_non_target_label_is_skipped_not_failed(self):
+        self.make_crop("abc123_det-0000_backpack.jpg")
+        summary = run_embedding_batch(
+            crop_dir=self.crop_dir, store=self.store, embedder=self.embedder
+        )
+        self.assertEqual(summary.discovered, 1)
+        self.assertEqual(summary.embedded, 0)
+        self.assertEqual(summary.skipped_non_target_label, 1)
+        self.assertEqual(summary.failed, 0)
+        self.assertEqual(self.embedder.calls, 0)
+        self.assertEqual(self.store.records(), ())
+
+    def test_mixed_targets_and_non_targets_are_accounted_for(self):
+        self.make_crop("abc123_det-0000_motorbike.jpg")
+        self.make_crop("abc123_det-0001_person.jpg")
+        self.make_crop("abc123_det-0002_backpack.jpg")
+        summary = run_embedding_batch(
+            crop_dir=self.crop_dir, store=self.store, embedder=self.embedder
+        )
+        self.assertEqual(summary.discovered, 3)
+        self.assertEqual(summary.embedded, 2)
+        self.assertEqual(summary.skipped_non_target_label, 1)
+        self.assertEqual(summary.failed, 0)
+
     def test_resume_skips_existing_crop(self):
         self.make_crop("abc123_det-0000_motorbike.jpg")
         first = run_embedding_batch(
@@ -137,8 +161,8 @@ class EmbeddingBatchRunnerTests(unittest.TestCase):
                 embedder=object(),
             )
 
-    def test_summary_to_dict(self):
-        self.make_crop("abc_det-0000_person.jpg")
+    def test_summary_to_dict_includes_non_target_count(self):
+        self.make_crop("abc_det-0000_backpack.jpg")
         summary = run_embedding_batch(
             crop_dir=self.crop_dir, store=self.store, embedder=self.embedder
         )
@@ -146,8 +170,9 @@ class EmbeddingBatchRunnerTests(unittest.TestCase):
             summary.to_dict(),
             {
                 "discovered": 1,
-                "embedded": 1,
+                "embedded": 0,
                 "skipped_existing": 0,
+                "skipped_non_target_label": 1,
                 "failed": 0,
                 "unsupported_files": 0,
             },
