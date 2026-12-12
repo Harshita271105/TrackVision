@@ -1,20 +1,94 @@
-# Python
-venv/
+﻿# Python
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Environment
+# Virtual environments
+venv/
+.venv/
+ENV/
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets.*
 
-# Datasets and models
+# Private datasets and company photographs
 data/
+dataset/
+datasets/
+company_data/
+private_data/
+race_photos/
+test_data/
+sample_data/
+
+# Local models and model caches
 models/
+model_cache/
+checkpoints/
+huggingface_cache/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.h5
+*.pb
+
+# Generated embeddings and indexes
+*.faiss
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.sqlite
+*.db
+
+# Generated processing outputs
 outputs/
 output/
+dist/
+build/
+TrackVision_Output*/
+TrackVision_*_Job/
+*_TrackVision_Job/
+*_TrackVision_Output*/
+Contact_Sheets/
+Multiple_Bikes/
+Unsorted/
 
-# Logs
+# Generated manifests and job state
+**/manifest.csv
+**/manifest.json
+**/manifest.jsonl
+**/job_state.json
+**/review_state.json
+**/detections.jsonl
+**/entities.jsonl
+**/entity_ocr.jsonl
+**/metadata.jsonl
+**/export_status.json
+
+# Generated logs
 logs/
 *.log
 
-# IDE
+# IDE and OS files
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Packaging
+*.spec.tmp
