@@ -38,38 +38,22 @@ the local machine.
 -   Provide a PySide6 desktop interface and a Windows packaging
     configuration.
 
-## Technology
+## Technology stack
 
-  -----------------------------------------------------------------------
-  Area                                Implementation
-  ----------------------------------- -----------------------------------
-  Language                            Python
+The main technologies used in the current implementation are:
 
-  Desktop UI                          PySide6 / Qt
+- **Programming language:** Python
+- **Desktop application:** PySide6 and Qt
+- **Object detection:** RT-DETR adapter
+- **Race-number recognition:** EasyOCR adapter with enhanced race-number parsing
+- **Visual feature extraction:** DINOv2-based embedding adapter and multi-region features
+- **Similarity search:** NumPy and FAISS components
+- **Bike grouping:** Multi-signal scalable clustering
+- **Image processing:** Pillow and OpenCV components
+- **Export and reporting:** Python filesystem operations, CSV, JSON, and contact sheets
+- **Packaging:** PyInstaller
 
-  Object detection                    RT-DETR adapter
-
-  OCR                                 EasyOCR adapter and enhanced
-                                      race-number parsing
-
-  Visual features                     DINOv2-based embedding adapter and
-                                      multi-region features
-
-  Similarity search                   NumPy / FAISS components
-
-  Clustering                          Multi-signal scalable clustering
-
-  Export                              Python filesystem operations, CSV,
-                                      JSON, contact sheets
-
-  Packaging                           PyInstaller
-  -----------------------------------------------------------------------
-
-The adapters are configured for local model use. Model weights are not
-the same as source code and may need to be provisioned locally before
-running the application. Follow the project's model-bundling workflow
-and ensure the model files are available on the target machine before
-using offline mode.
+Adapters are configured for local model use. Model weights are separate from source code and may need to be provisioned locally before running the application. Follow the model-bundling workflow and ensure required model files are available on the target machine before using offline mode.
 
 ## Project structure
 
@@ -160,16 +144,14 @@ python -m src.main --cli `
 
 Available command-line options:
 
-  Option                         Description
-  ------------------------------ -----------------------------------
-  `--expected-bikes N`           Optional expected bike-count hint
-  `--device auto\|cpu\|cuda`     Select processing device
-  `--copy-mode copy\|hardlink`   Choose export transfer mode
-  `--det-batch-size N`           Detection batch size
-  `--emb-batch-size N`           Embedding batch size
-  `--no-recursive`               Do not scan subfolders
-  `--no-ocr`                     Disable OCR
-  `--no-contact-sheets`          Skip contact-sheet generation
+- `--expected-bikes N`: Optional expected bike-count hint.
+- `--device auto|cpu|cuda`: Select processing device.
+- `--copy-mode copy|hardlink`: Choose export transfer mode.
+- `--det-batch-size N`: Detection batch size.
+- `--emb-batch-size N`: Embedding batch size.
+- `--no-recursive`: Do not scan subfolders.
+- `--no-ocr`: Disable OCR.
+- `--no-contact-sheets`: Skip contact-sheet generation.
 
 The CLI requires both `--input` and `--output` when `--cli` is supplied.
 
