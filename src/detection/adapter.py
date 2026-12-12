@@ -43,6 +43,7 @@ class RTDetrDetector:
         model_id: str = DEFAULT_MODEL_ID,
         confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
         torch_module: Any = None,
+        device: str = "cpu",
     ) -> None:
         if not isinstance(model_id, str) or not model_id.strip():
             raise ValueError("model_id must be a non-empty string")
@@ -57,10 +58,13 @@ class RTDetrDetector:
         self.model_id = model_id
         self.confidence_threshold = threshold
         self._torch = torch_module
+        self.device = device
         self.id2label = self._read_label_map(model)
 
         # Keep inference behaviour explicit even for injected model instances.
         self.model.eval()
+        if device != "cpu" and hasattr(self.model, "to"):
+            self.model.to(device)
 
     @staticmethod
     def _read_label_map(model: Any) -> dict[int, str]:
@@ -96,6 +100,7 @@ class RTDetrDetector:
         confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD,
         *,
         local_files_only: bool = True,
+        device: str = "cpu",
     ) -> "RTDetrDetector":
         """Load the checkpoint and processor; network access is opt-in."""
         if not isinstance(model_id, str) or not model_id.strip():
@@ -107,6 +112,10 @@ class RTDetrDetector:
         # Heavy dependencies are intentionally imported only when loading.
         import torch
         from transformers import RTDetrForObjectDetection, RTDetrImageProcessor
+
+        resolved_device = device
+        if resolved_device == "auto":
+            resolved_device = "cuda" if torch.cuda.is_available() else "cpu"
 
         processor = RTDetrImageProcessor.from_pretrained(
             model_id,
@@ -123,6 +132,7 @@ class RTDetrDetector:
             model_id=model_id,
             confidence_threshold=threshold,
             torch_module=torch,
+            device=resolved_device,
         )
 
     def detect(self, image: Image.Image) -> tuple[Detection, ...]:
@@ -147,10 +157,16 @@ class RTDetrDetector:
         if not isinstance(inputs, Mapping) or "pixel_values" not in inputs:
             raise ValueError("processor output must contain pixel_values")
 
+        pixel_values = inputs["pixel_values"]
+        if self.device != "cpu" and hasattr(pixel_values, "to"):
+            pixel_values = pixel_values.to(self.device)
+
         with torch_module.inference_mode():
-            outputs = self.model(pixel_values=inputs["pixel_values"])
+            outputs = self.model(pixel_values=pixel_values)
 
         target_sizes = torch_module.tensor([[height, width]])
+        if self.device != "cpu" and hasattr(target_sizes, "to"):
+            target_sizes = target_sizes.to(self.device)
         with torch_module.inference_mode():
             results = self.processor.post_process_object_detection(
                 outputs,
@@ -163,3 +179,59 @@ class RTDetrDetector:
                 f"expected one post-processing result for one image, got {len(results)}"
             )
         return detections_from_postprocess(results[0], self.id2label)
+
+    def detect_batch(
+        self, images: list[Image.Image] | tuple[Image.Image, ...]
+    ) -> tuple[tuple[Detection, ...], ...]:
+        """Run batched inference on a sequence of EXIF-corrected Pillow images."""
+        if not images:
+            return ()
+        for img in images:
+            if not isinstance(img, Image.Image):
+                raise TypeError("every item in images must be a Pillow Image")
+
+        torch_module = self._torch
+        if torch_module is None:
+            import torch as torch_module
+
+        rgb_images: list[Image.Image] = []
+        sizes: list[list[int]] = []
+        try:
+            for img in images:
+                w, h = img.size
+                sizes.append([h, w])
+                rgb_images.append(img.convert("RGB"))
+
+            inputs = self.processor(images=rgb_images, return_tensors="pt")
+        finally:
+            for rgb in rgb_images:
+                rgb.close()
+
+        if not isinstance(inputs, Mapping) or "pixel_values" not in inputs:
+            raise ValueError("processor output must contain pixel_values")
+
+        pixel_values = inputs["pixel_values"]
+        if self.device != "cpu" and hasattr(pixel_values, "to"):
+            pixel_values = pixel_values.to(self.device)
+
+        with torch_module.inference_mode():
+            outputs = self.model(pixel_values=pixel_values)
+
+        target_sizes = torch_module.tensor(sizes)
+        if self.device != "cpu" and hasattr(target_sizes, "to"):
+            target_sizes = target_sizes.to(self.device)
+
+        with torch_module.inference_mode():
+            results = self.processor.post_process_object_detection(
+                outputs,
+                threshold=self.confidence_threshold,
+                target_sizes=target_sizes,
+            )
+
+        if len(results) != len(images):
+            raise ValueError(
+                f"expected {len(images)} post-processing results, got {len(results)}"
+            )
+        return tuple(
+            detections_from_postprocess(result, self.id2label) for result in results
+        )

@@ -20,7 +20,14 @@ class DinoV2Embedder:
     Input images must already be 224x224, for example from resize_and_pad().
     """
 
-    def __init__(self, model: Any, torch_module: Any, *, model_id: str = DEFAULT_MODEL_ID):
+    def __init__(
+        self,
+        model: Any,
+        torch_module: Any,
+        *,
+        model_id: str = DEFAULT_MODEL_ID,
+        device: str = "cpu",
+    ):
         if model is None:
             raise ValueError("model must not be None")
         if torch_module is None:
@@ -30,11 +37,18 @@ class DinoV2Embedder:
         self.model = model
         self.torch = torch_module
         self.model_id = model_id
+        self.device = device
         self.model.eval()
+        if device != "cpu" and hasattr(self.model, "to"):
+            self.model.to(device)
 
     @classmethod
     def from_pretrained(
-        cls, model_id: str = DEFAULT_MODEL_ID, *, local_files_only: bool = True
+        cls,
+        model_id: str = DEFAULT_MODEL_ID,
+        *,
+        local_files_only: bool = True,
+        device: str = "cpu",
     ) -> "DinoV2Embedder":
         """Load model weights; network access is opt-in."""
         if not isinstance(model_id, str) or not model_id.strip():
@@ -47,11 +61,15 @@ class DinoV2Embedder:
         except ImportError as exc:
             raise ImportError("Loading DINOv2 requires torch and transformers") from exc
 
+        resolved_device = device
+        if resolved_device == "auto":
+            resolved_device = "cuda" if torch.cuda.is_available() else "cpu"
+
         model = AutoModel.from_pretrained(
             model_id, local_files_only=local_files_only
         )
-        model.to("cpu")
-        return cls(model, torch, model_id=model_id)
+        model.to(resolved_device)
+        return cls(model, torch, model_id=model_id, device=resolved_device)
 
     @staticmethod
     def _validate_image(image: Image.Image) -> Image.Image:
@@ -76,6 +94,8 @@ class DinoV2Embedder:
     def embed(self, image: Image.Image) -> tuple[float, ...]:
         """Return a finite, L2-normalized 384-dimensional embedding."""
         pixel_values = self._to_pixel_values(image)
+        if self.device != "cpu" and hasattr(pixel_values, "to"):
+            pixel_values = pixel_values.to(self.device)
         with self.torch.inference_mode():
             outputs = self.model(pixel_values=pixel_values)
             features = outputs.last_hidden_state[:, 0, :]
@@ -96,3 +116,50 @@ class DinoV2Embedder:
     ) -> tuple[tuple[float, ...], ...]:
         """Embed sequentially to keep peak memory use predictable."""
         return tuple(self.embed(image) for image in images)
+
+    def embed_batch(
+        self,
+        images: Sequence[Image.Image],
+        *,
+        batch_size: int = 16,
+    ) -> np.ndarray:
+        """Embed images in mini-batches, returning an (N, 384) float32 array."""
+        if batch_size < 1:
+            raise ValueError("batch_size must be >= 1")
+        if not images:
+            return np.empty((0, DEFAULT_EMBEDDING_DIMENSION), dtype=np.float32)
+
+        chunks: list[np.ndarray] = []
+        mean = self.torch.tensor(
+            DEFAULT_IMAGE_MEAN, dtype=self.torch.float32
+        ).view(1, 3, 1, 1)
+        std = self.torch.tensor(
+            DEFAULT_IMAGE_STD, dtype=self.torch.float32
+        ).view(1, 3, 1, 1)
+
+        for start in range(0, len(images), batch_size):
+            batch = images[start : start + batch_size]
+            arrays = []
+            for img in batch:
+                rgb = self._validate_image(img)
+                arrays.append(np.asarray(rgb, dtype=np.float32) / 255.0)
+            batch_np = np.stack(arrays, axis=0)
+            tensor = self.torch.from_numpy(batch_np).permute(0, 3, 1, 2)
+            pixel_values = (tensor - mean) / std
+            if self.device != "cpu" and hasattr(pixel_values, "to"):
+                pixel_values = pixel_values.to(self.device)
+            with self.torch.inference_mode():
+                outputs = self.model(pixel_values=pixel_values)
+                features = outputs.last_hidden_state[:, 0, :]
+                features = self.torch.nn.functional.normalize(features, p=2, dim=1)
+            vectors = features.detach().cpu().numpy().astype(np.float32, copy=False)
+            if vectors.ndim != 2 or vectors.shape[1] != DEFAULT_EMBEDDING_DIMENSION:
+                raise ValueError(
+                    "DINOv2 Small returned unexpected batch shape: "
+                    f"{tuple(vectors.shape)}"
+                )
+            if not np.isfinite(vectors).all():
+                raise ValueError("embedding batch contains non-finite values")
+            chunks.append(vectors)
+
+        return np.vstack(chunks).astype(np.float32, copy=False)

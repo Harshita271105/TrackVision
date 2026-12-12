@@ -25,6 +25,7 @@ class EasyOCRAdapter:
         languages: Sequence[str] = DEFAULT_LANGUAGES,
         model_storage_directory: str | Path | None = None,
         download_enabled: bool = False,
+        gpu: bool = False,
         reader_factory: Callable[..., Any] | None = None,
     ) -> None:
         if reader is not None and reader_factory is not None:
@@ -38,6 +39,8 @@ class EasyOCRAdapter:
 
         if not isinstance(download_enabled, bool):
             raise TypeError("download_enabled must be a bool")
+        if not isinstance(gpu, bool):
+            raise TypeError("gpu must be a bool")
 
         self.languages = tuple(languages)
         self.model_storage_directory = (
@@ -46,6 +49,7 @@ class EasyOCRAdapter:
             else None
         )
         self.download_enabled = download_enabled
+        self.gpu = gpu
         self._reader = reader
         self._reader_factory = reader_factory
 
@@ -55,6 +59,7 @@ class EasyOCRAdapter:
         model_storage_directory: str | Path,
         *,
         languages: Sequence[str] = DEFAULT_LANGUAGES,
+        gpu: bool = False,
     ) -> "EasyOCRAdapter":
         """Configure an adapter that uses existing local weights only."""
         directory = Path(model_storage_directory)
@@ -68,6 +73,7 @@ class EasyOCRAdapter:
             languages=languages,
             model_storage_directory=directory,
             download_enabled=False,
+            gpu=gpu,
         )
 
     def _get_reader(self) -> Any:
@@ -78,7 +84,7 @@ class EasyOCRAdapter:
         if self._reader_factory is not None:
             self._reader = self._reader_factory(
                 self.languages,
-                gpu=False,
+                gpu=self.gpu,
                 model_storage_directory=(
                     str(self.model_storage_directory)
                     if self.model_storage_directory is not None
@@ -97,7 +103,7 @@ class EasyOCRAdapter:
 
         self._reader = easyocr.Reader(
             list(self.languages),
-            gpu=False,
+            gpu=self.gpu,
             model_storage_directory=(
                 str(self.model_storage_directory)
                 if self.model_storage_directory is not None

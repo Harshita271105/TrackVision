@@ -30,8 +30,17 @@ from .retrieval import (
     ImageRetrievalResponse,
     ImageRetriever,
 )
+from .multi_region import (
+    COLOR_SIGNATURE_DIM,
+    EntityFeatureMatrices,
+    EntityFeatureRecord,
+    EntityFeatureStore,
+    compute_hsv_color_signature,
+    extract_entity_features_for_image,
+)
 
 __all__ = [
+    "COLOR_SIGNATURE_DIM",
     "DEFAULT_IMAGE_SIZE",
     "DEFAULT_PADDING_COLOR",
     "resize_and_pad",
@@ -46,8 +55,13 @@ __all__ = [
     "EmbeddingBatchError",
     "EmbeddingBatchSummary",
     "run_embedding_batch",
+    "EntityFeatureMatrices",
+    "EntityFeatureRecord",
+    "EntityFeatureStore",
     "FaissEmbeddingIndex",
     "SimilarityResult",
     "ImageRetrievalResponse",
     "ImageRetriever",
+    "compute_hsv_color_signature",
+    "extract_entity_features_for_image",
 ]
