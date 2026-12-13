@@ -25,7 +25,7 @@ def project_root() -> Path:
 
 
 def enforce_offline_env() -> None:
-    """Ensure HuggingFace / Transformers never perform network calls at runtime."""
+    """Ensure Hugging Face / Transformers never perform network calls at runtime."""
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
@@ -35,13 +35,11 @@ def resolve_device(preference: DeviceChoice = "auto") -> str:
     """Resolve 'auto', 'cpu', or 'cuda' into a concrete PyTorch device string."""
     if preference not in ("auto", "cpu", "cuda"):
         raise ValueError(f"Unsupported device preference: {preference!r}")
-
     if preference == "cpu":
         return "cpu"
 
     try:
         import torch
-
         cuda_ok = bool(torch.cuda.is_available())
     except Exception:
         cuda_ok = False
@@ -61,9 +59,9 @@ def get_hardware_info() -> dict[str, Any]:
         "cuda_device_name": None,
         "total_ram_gb": None,
     }
+
     try:
         import torch
-
         info["torch_version"] = torch.__version__
         info["cuda_available"] = bool(torch.cuda.is_available())
         if info["cuda_available"]:
@@ -91,20 +89,18 @@ def get_hardware_info() -> dict[str, Any]:
             stat = MEMORYSTATUSEX()
             stat.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
-                info["total_ram_gb"] = round(stat.ullTotalPhys / (1024**3), 2)
+                info["total_ram_gb"] = round(
+                    stat.ullTotalPhys / (1024**3), 2
+                )
         except Exception:
             pass
+
     return info
 
 
 @dataclass(frozen=True)
 class ModelPaths:
-    """Local paths/IDs for offline model weights.
-
-    Checks bundled directories inside ``models/`` (or PyInstaller ``_MEIPASS``)
-    first, falling back to HuggingFace local-cache identifiers with
-    ``local_files_only=True``.
-    """
+    """Local paths/IDs for offline model weights."""
 
     detector_model_id: str = DEFAULT_DETECTOR_MODEL_ID
     embedder_model_id: str = DEFAULT_EMBEDDER_MODEL_ID
@@ -132,7 +128,6 @@ class ModelPaths:
 
         ocr_dir = base / DEFAULT_OCR_MODEL_SUBDIR
         if not ocr_dir.is_dir():
-            # Fallback to user-level EasyOCR cache if bundled folder is absent
             user_ocr = Path.home() / ".EasyOCR" / "model"
             if user_ocr.is_dir():
                 ocr_dir = user_ocr
@@ -153,8 +148,8 @@ class ModelPaths:
         hf_hub = Path.home() / ".cache" / "huggingface" / "hub"
 
         def _hf_available(model_id: str) -> bool:
-            p = Path(model_id)
-            if p.is_dir() and (p / "config.json").is_file():
+            path = Path(model_id)
+            if path.is_dir() and (path / "config.json").is_file():
                 return True
             cache_dir = hf_hub / ("models--" + model_id.replace("/", "--"))
             return cache_dir.is_dir() and any(cache_dir.rglob("config.json"))

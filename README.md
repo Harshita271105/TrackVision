@@ -12,7 +12,7 @@ The application is designed to run locally. Processing is configured for
 offline model use; photographs and generated features should remain on
 the local machine.
 
-> **Project status:** Active development. The current implementation has
+> **Project status:** Active development. The current implementation has          
 > been exercised with a synthetic 20-image smoke-test set and the
 > automated test suite. This is not yet evidence of production accuracy
 > on a full race-day collection.

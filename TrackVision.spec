@@ -2,18 +2,37 @@
 """PyInstaller onedir build spec for TrackVision (offline Windows bundle)."""
 
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+from PyInstaller.utils.hooks import (
+    collect_data_files,
+    collect_submodules,
+    collect_dynamic_libs,
+)
 
 ROOT = Path(SPECPATH)
 
+# Application model weights are bundled under _internal/models.
 datas = [
     (str(ROOT / "models"), "models"),
 ]
+
+# EasyOCR ships model/configuration resources as package data.
 datas += collect_data_files("easyocr")
+
+# Hugging Face `kernels` reads python_depends.json at runtime using
+# Path(__file__).parent. This JSON must be copied as real package data.
+datas += collect_data_files("kernels")
+
+# Include TorchVision native extensions required by RT-DETR.
+torchvision_binaries = collect_dynamic_libs(
+    "torchvision",
+    search_patterns=["*.pyd"],
+)
 
 hiddenimports = (
     collect_submodules("transformers.models.rt_detr")
     + collect_submodules("transformers.models.dinov2")
+    + collect_submodules("kernels")
     + ["faiss", "scipy.optimize", "skimage", "cv2", "PIL"]
 )
 
@@ -30,7 +49,7 @@ excludes = [
 a = Analysis(
     [str(ROOT / "src" / "main.py")],
     pathex=[str(ROOT)],
-    binaries=[],
+    binaries=torchvision_binaries, 
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],
@@ -49,7 +68,6 @@ exe = EXE(
     exclude_binaries=True,
     name="TrackVision",
     debug=False,
-    bootloader_ignore_signals=False,
     strip=False,
     upx=False,
     console=False,

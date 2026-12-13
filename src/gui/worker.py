@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import traceback
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -63,8 +64,34 @@ class PipelineWorker(QThread):
         except JobCancelledError as exc:
             self.job_cancelled.emit(str(exc))
         except Exception as exc:
-            self.job_failed.emit(f"{type(exc).__name__}: {exc}")
+            full_traceback = traceback.format_exc()
 
+            log_path = (
+                Path(self.output_dir)
+                / "diagnostics"
+                / "worker_error.log"
+            )
+
+            try:
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+
+                with log_path.open("a", encoding="utf-8") as log_file:
+                    log_file.write("\n" + "=" * 80 + "\n")
+                    log_file.write(full_traceback)
+                    log_file.write("\n")
+
+                error_message = (
+                    f"{type(exc).__name__}: {exc}\n\n"
+                    f"Full traceback saved to:\n{log_path}"
+                )
+
+            except OSError as log_error:
+                error_message = (
+                    f"{type(exc).__name__}: {exc}\n"
+                    f"Could not save traceback: {log_error}"
+                )
+
+            self.job_failed.emit(error_message)
 
 class ThumbnailCache:
     """Bounded LRU QIcon/QPixmap thumbnail cache to keep RAM low on 30k-photo jobs."""
